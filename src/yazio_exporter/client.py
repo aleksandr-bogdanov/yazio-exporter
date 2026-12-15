@@ -17,7 +17,7 @@ class YazioClient:
         self.base_url = base_url
         self.api_version = api_version
         self.session = requests.Session()
-        self.session.timeout = REQUEST_TIMEOUT
+        self.session.trust_env = False
 
     def set_token(self, token: str) -> None:
         """Set the authorization token for all requests."""
@@ -49,14 +49,17 @@ class YazioClient:
         url = self.get_url(endpoint)
 
         # Set timeout if not provided in kwargs
-        if "timeout" not in kwargs:
-            kwargs["timeout"] = REQUEST_TIMEOUT
+        kwargs.setdefault("timeout", REQUEST_TIMEOUT)
+        kwargs["allow_redirects"] = False
 
         last_error = None
 
         for attempt in range(max_retries):
             try:
                 response = self.session.get(url, **kwargs)
+
+                if 300 <= response.status_code < 400:
+                    raise APIError("Yazio API returned an unexpected redirect.", status_code=response.status_code, url=url)
 
                 # Check for 401 expired token errors
                 if response.status_code == 401:

@@ -21,12 +21,12 @@ run *args:
     uv run yazio-exporter {{ args }}
 
 # Full export (login + all data)
-export-all email password:
-    uv run yazio-exporter export-all {{ email }} {{ password }}
+export-all email:
+    uv run yazio-exporter export-all {{ quote(email) }}
 
 # Login and save token
-login email password:
-    uv run yazio-exporter login {{ email }} {{ password }}
+login email:
+    uv run yazio-exporter login {{ quote(email) }}
 
 # Export days data
 days:

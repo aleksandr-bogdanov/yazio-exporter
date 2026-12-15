@@ -2,7 +2,6 @@
 Complete export pipeline: orchestrates all export modules.
 """
 
-import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -18,7 +17,9 @@ from yazio_exporter.export_products import (
     fetch_all_concurrent,
 )
 from yazio_exporter.export_profile import fetch_user
+from yazio_exporter.formatters import to_json
 from yazio_exporter.generate_reports import generate_analysis, generate_llm_prompt
+from yazio_exporter.private_files import open_private_output
 from yazio_exporter.utils import print_stderr, serialize_day_data
 
 
@@ -48,7 +49,7 @@ def export_all(
     """
     # Create output directory
     output_path = Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
+    output_path.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     # Initialize statistics
     stats = {
@@ -63,9 +64,7 @@ def export_all(
     print_stderr("Fetching user profile...")
     profile_data = fetch_user(client)
 
-    profile_file = output_path / "profile.json"
-    with open(profile_file, "w") as f:
-        json.dump(profile_data, f, indent=2, sort_keys=True)
+    to_json(profile_data, output_path / "profile.json")
 
     # Step 2: Discover all historical months and fetch day data
     print_stderr("Discovering historical data...")
@@ -88,9 +87,7 @@ def export_all(
 
     stats["days_exported"] = len(days_data)
 
-    days_file = output_path / "days.json"
-    with open(days_file, "w") as f:
-        json.dump(days_data, f, indent=2, sort_keys=True)
+    to_json(days_data, output_path / "days.json")
 
     # Step 3: Export weight data over the full discovered range
     if all_dates:
@@ -104,18 +101,14 @@ def export_all(
     weight_measurements = fetch_weight_range(client, start_date, end_date)
     stats["weight_entries"] = len(weight_measurements)
 
-    weight_file = output_path / "weight.json"
-    with open(weight_file, "w") as f:
-        json.dump(weight_measurements, f, indent=2, sort_keys=True)
+    to_json(weight_measurements, output_path / "weight.json")
 
     # Step 4: Export all nutrients over the full range
     print_stderr("Fetching nutrient history (all vitamins & minerals)...")
     nutrients_data = fetch_all_nutrients(client, start_date, end_date)
     stats["nutrients_exported"] = sum(len(v) for v in nutrients_data.values() if isinstance(v, dict))
 
-    nutrients_file = output_path / "nutrients.json"
-    with open(nutrients_file, "w") as f:
-        json.dump(nutrients_data, f, indent=2, sort_keys=True)
+    to_json(nutrients_data, output_path / "nutrients.json")
 
     # Step 5: Extract product/recipe IDs from days data and resolve them
     print_stderr("Resolving products and recipes...")
@@ -139,13 +132,11 @@ def export_all(
     products_data = {"products": clean_products, "recipes": clean_recipes}
     stats["products_exported"] = len(clean_products) + len(clean_recipes)
 
-    products_file = output_path / "products.json"
-    with open(products_file, "w") as f:
-        json.dump(products_data, f, indent=2, sort_keys=True)
+    to_json(products_data, output_path / "products.json")
 
     # Create summary file
     summary_file = output_path / "summary.txt"
-    with open(summary_file, "w") as f:
+    with open_private_output(summary_file) as f:
         f.write("Yazio Export Summary\n")
         f.write("====================\n\n")
         f.write(f"Date range: {start_date} to {end_date}\n")
@@ -164,7 +155,7 @@ def export_all(
         profile_data,
     )
     analysis_file = output_path / "analysis.md"
-    with open(analysis_file, "w") as f:
+    with open_private_output(analysis_file) as f:
         f.write(analysis_md)
 
     llm_prompt = generate_llm_prompt(
@@ -174,7 +165,7 @@ def export_all(
         profile_data,
     )
     prompt_file = output_path / "llm_prompt.txt"
-    with open(prompt_file, "w") as f:
+    with open_private_output(prompt_file) as f:
         f.write(llm_prompt)
 
     print_stderr("Export complete!")

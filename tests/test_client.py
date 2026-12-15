@@ -218,9 +218,6 @@ def test_timeout_configuration():
 
     client = YazioClient()
 
-    # Verify session timeout is set
-    assert client.session.timeout == 30
-
     # Verify timeout is passed to requests
     with patch.object(client.session, "get", wraps=client.session.get) as mock_get:
         responses.add(

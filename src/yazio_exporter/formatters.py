@@ -5,10 +5,13 @@ Output formatters: JSON, CSV, SQLite.
 import csv
 import json
 import sqlite3
+from pathlib import Path
 from typing import Any
 
+from yazio_exporter.private_files import open_private_output
 
-def to_json(data: dict[str, Any], output_file: str) -> None:
+
+def to_json(data: Any, output_file: str | Path) -> None:
     """
     Export data to JSON format.
 
@@ -16,7 +19,7 @@ def to_json(data: dict[str, Any], output_file: str) -> None:
         data: Data to export
         output_file: Output file path
     """
-    with open(output_file, "w") as f:
+    with open_private_output(output_file) as f:
         json.dump(data, f, indent=2, sort_keys=True)
 
 
@@ -30,7 +33,7 @@ def to_csv_days(data: dict[str, Any], output_file: str) -> None:
         data: Days data (dict mapping dates to day data dicts)
         output_file: Output file path (e.g., 'days.csv')
     """
-    with open(output_file, "w", newline="") as f:
+    with open_private_output(output_file, newline="") as f:
         writer = csv.writer(f)
 
         # Write header
@@ -78,7 +81,7 @@ def to_csv_nutrients(data: dict[str, dict[str, float]], output_file: str) -> Non
         data: Nutrient data (dict mapping nutrient_id to dict of date->value)
         output_file: Output file path (e.g., 'nutrients.csv')
     """
-    with open(output_file, "w", newline="") as f:
+    with open_private_output(output_file, newline="") as f:
         writer = csv.writer(f)
 
         # Write header
@@ -119,7 +122,7 @@ def to_csv_consumed(days_data: dict[str, Any], products_data: dict[str, Any], ou
         products_data: Products lookup (dict with 'products' and 'recipes' keys)
         output_file: Output file path (e.g., 'consumed.csv')
     """
-    with open(output_file, "w", newline="") as f:
+    with open_private_output(output_file, newline="") as f:
         writer = csv.writer(f)
 
         # Write header
@@ -247,7 +250,7 @@ def to_csv_products(data: list[dict[str, Any]], output_file: str) -> None:
     """
     if not data:
         # Create empty CSV with headers
-        with open(output_file, "w", newline="") as f:
+        with open_private_output(output_file, newline="") as f:
             writer = csv.writer(f)
             writer.writerow(
                 [
@@ -262,7 +265,7 @@ def to_csv_products(data: list[dict[str, Any]], output_file: str) -> None:
             )
         return
 
-    with open(output_file, "w", newline="") as f:
+    with open_private_output(output_file, newline="") as f:
         writer = csv.writer(f)
 
         # Write header
@@ -304,7 +307,7 @@ def to_csv_weight(data: list[dict[str, Any]], output_file: str) -> None:
         data: List of measurement dictionaries with date and optional measurement fields
         output_file: Output file path (e.g., 'weight.csv')
     """
-    with open(output_file, "w", newline="") as f:
+    with open_private_output(output_file, newline="") as f:
         writer = csv.writer(f)
 
         # Write header
