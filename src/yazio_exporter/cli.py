@@ -5,6 +5,8 @@ CLI interface with argparse for all subcommands.
 import argparse
 import json
 import sys
+import warnings
+from getpass import GetPassWarning, getpass
 
 from yazio_exporter import __version__
 from yazio_exporter.exceptions import APIError, AuthenticationError
@@ -22,9 +24,10 @@ def main():
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     # login subcommand
-    login_parser = subparsers.add_parser("login", help="Authenticate and save token")
+    login_parser = subparsers.add_parser(
+        "login", help="Authenticate and save token", description="Prompts for your Yazio password."
+    )
     login_parser.add_argument("email", help="Yazio account email")
-    login_parser.add_argument("password", help="Yazio account password")
     login_parser.add_argument("-o", "--output", default="token.txt", help="Token output file (default: %(default)s)")
 
     # profile subcommand
@@ -123,9 +126,10 @@ def main():
     )
 
     # export-all subcommand
-    export_all_parser = subparsers.add_parser("export-all", help="Complete export pipeline")
+    export_all_parser = subparsers.add_parser(
+        "export-all", help="Complete export pipeline", description="Prompts for your Yazio password."
+    )
     export_all_parser.add_argument("email", help="Yazio account email")
-    export_all_parser.add_argument("password", help="Yazio account password")
     export_all_parser.add_argument("-o", "--output", default="output/", help="Output directory (default: %(default)s)")
     export_all_parser.add_argument(
         "--format",
@@ -142,7 +146,11 @@ def main():
     report_parser.add_argument("--start", help="Start date filter (YYYY-MM-DD)")
     report_parser.add_argument("--end", help="End date filter (YYYY-MM-DD)")
 
-    args = parser.parse_args()
+    args, extra = parser.parse_known_args()
+    if extra:
+        if args.command in ("login", "export-all"):
+            parser.error(f"unexpected arguments for {args.command}. Enter your password at the prompt.")
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
 
     if not args.command:
         parser.print_help()
@@ -211,12 +219,23 @@ def _get_date_range(args, default_days=365):
     return from_date, end_date
 
 
+def _prompt_password() -> str:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GetPassWarning)
+        try:
+            password = getpass("Yazio password: ")
+        except (GetPassWarning, EOFError):
+            raise AuthenticationError("Open an interactive terminal to enter your password without echo.") from None
+    if not password:
+        raise AuthenticationError("Enter your Yazio password.")
+    return password
+
+
 def cmd_login(args):
     """Handle the login subcommand."""
     from yazio_exporter.auth import login_and_save
 
-    print_stderr(f"Logging in as {args.email}...")
-    login_and_save(args.email, args.password, args.output)
+    login_and_save(args.email, _prompt_password(), args.output)
     print_stderr(f"Token saved to {args.output}")
     return 0
 
@@ -438,8 +457,7 @@ def cmd_export_all(args):
     from yazio_exporter.client import YazioClient
     from yazio_exporter.export_all import export_all, print_summary
 
-    print_stderr(f"Logging in as {args.email}...")
-    token = login(args.email, args.password)
+    token = login(args.email, _prompt_password())
 
     client = YazioClient()
     client.set_token(token)
@@ -454,6 +472,7 @@ def cmd_report(args):
     import os
 
     from yazio_exporter.generate_reports import generate_analysis, generate_llm_prompt
+    from yazio_exporter.private_files import open_private_output
 
     output_dir = args.dir
 
@@ -489,13 +508,13 @@ def cmd_report(args):
 
     analysis = generate_analysis(days, weight, products, profile)
     analysis_path = os.path.join(output_dir, "analysis.md")
-    with open(analysis_path, "w") as f:
+    with open_private_output(analysis_path) as f:
         f.write(analysis)
     print_stderr(f"Saved {analysis_path}")
 
     prompt = generate_llm_prompt(days, weight, products, profile)
     prompt_path = os.path.join(output_dir, "llm_prompt.txt")
-    with open(prompt_path, "w") as f:
+    with open_private_output(prompt_path) as f:
         f.write(prompt)
     print_stderr(f"Saved {prompt_path}")
 

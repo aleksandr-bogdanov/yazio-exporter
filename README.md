@@ -19,7 +19,9 @@ Export all your [Yazio](https://www.yazio.com/) nutrition, body, and exercise da
 
 ## Installation
 
-### From PyPI (recommended)
+### From PyPI
+
+Use the updated source below for the hidden password prompt. The published 0.2.0 release takes passwords on the command line.
 
 ```bash
 pip install yazio-exporter
@@ -39,23 +41,40 @@ pipx install yazio-exporter
 
 ### From source
 
+Run this from the updated checkout.
+
 ```bash
-git clone https://github.com/aleksandr-bogdanov/yazio-exporter.git
-cd yazio-exporter
 uv sync
 ```
+
+### Android with Termux
+
+Use the [official Termux distribution](https://github.com/termux/termux-app#installation). Put this updated source checkout under the Termux home directory and open it there.
+
+```bash
+pkg install python
+cd ~/yazio-exporter
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+yazio-exporter export-all you@email.com -o "$HOME/yazio-export"
+```
+
+Enter your password at the hidden prompt. The one-step export keeps its access token in memory. Keep the export under your Termux home directory and away from Android Downloads and shared storage. Review `llm_prompt.txt` before sharing it with an AI service, since it contains personal data.
+
+If you previously typed your password in an export command, it may be in your shell history. Remove that history entry and change the password if the history was accessible to others.
 
 ## Quick start
 
 ```bash
 # One command — exports everything to output/
-yazio-exporter export-all you@email.com yourpassword
+yazio-exporter export-all you@email.com
 
 # Regenerate reports from existing exports
 yazio-exporter report -d output/
 
 # Or step by step:
-yazio-exporter login you@email.com yourpassword
+yazio-exporter login you@email.com
 yazio-exporter days
 yazio-exporter weight
 yazio-exporter nutrients
@@ -66,21 +85,22 @@ yazio-exporter report
 
 All commands have sensible defaults - `login` saves to `token.txt`, other commands read from it, and each writes to its natural filename (`days.json`, `weight.json`, etc.).
 
+Both sign-in commands read the password from an interactive terminal with input hidden.
+
 ## CLI reference
 
 ### `login` - Authenticate and save token
 
 ```
-yazio-exporter login EMAIL PASSWORD [-o token.txt]
+yazio-exporter login EMAIL [-o token.txt]
 ```
 
 | Flag            | Description                                     |
 | --------------- | ----------------------------------------------- |
 | `EMAIL`         | Yazio account email (positional)                |
-| `PASSWORD`      | Yazio account password (positional)             |
 | `-o, --output`  | Token output file (default: `token.txt`)        |
 
-Token file is created with `0600` permissions.
+Run this command from a private directory. On Android and Linux, the token is saved with owner-only permissions. Treat the token like a password while it remains valid.
 
 ### `profile` - Export user profile
 
@@ -177,13 +197,12 @@ Outputs to stdout.
 ### `export-all` - Complete export pipeline
 
 ```
-yazio-exporter export-all EMAIL PASSWORD [-o output/]
+yazio-exporter export-all EMAIL [-o output/]
 ```
 
 | Flag            | Description                                     |
 | --------------- | ----------------------------------------------- |
 | `EMAIL`         | Yazio account email (positional)                |
-| `PASSWORD`      | Yazio account password (positional)             |
 | `-o, --output`  | Output directory (default: `output/`)           |
 | `--format`      | `json`, `csv`, or `sqlite` (default: `json`)    |
 

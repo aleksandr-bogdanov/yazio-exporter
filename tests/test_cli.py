@@ -4,10 +4,13 @@ Tests for CLI interface.
 
 import subprocess
 import sys
+import warnings
+from getpass import GetPassWarning
 
 import pytest
 
 from yazio_exporter import __version__
+from yazio_exporter import cli
 from yazio_exporter.cli import main
 
 
@@ -273,7 +276,7 @@ def test_output_defaults_to_days_json():
 
 
 def test_missing_positional_args_login():
-    """Test that missing positional args (email, password) produces error."""
+    """Test that omitting the email produces an error."""
     result = subprocess.run(
         [sys.executable, "-m", "yazio_exporter", "login", "-o", "token.txt"],
         capture_output=True,
@@ -285,6 +288,43 @@ def test_missing_positional_args_login():
     assert (
         "email" in result.stderr.lower() or "password" in result.stderr.lower() or "argument" in result.stderr.lower()
     ), "Should mention missing positional args"
+
+
+@pytest.mark.parametrize("command", ["login", "export-all"])
+def test_password_argument_is_rejected_without_echo(monkeypatch, capsys, command):
+    monkeypatch.setattr(sys, "argv", ["yazio-exporter", command, "user@example.com", "fake-password"])
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
+    output = capsys.readouterr()
+    assert "fake-password" not in output.err + output.out
+    assert "Enter your password at the prompt" in output.err
+
+
+def test_login_reads_hidden_password(monkeypatch, tmp_path):
+    recorded = []
+    monkeypatch.setattr(cli, "getpass", lambda prompt: "fake-password")
+    monkeypatch.setattr("yazio_exporter.auth.login_and_save", lambda *args: recorded.append(args))
+    token_file = str(tmp_path / "token.txt")
+    monkeypatch.setattr(sys, "argv", ["yazio-exporter", "login", "user@example.com", "-o", token_file])
+
+    assert main() == 0
+    assert recorded == [("user@example.com", "fake-password", token_file)]
+
+
+@pytest.mark.parametrize("command", ["login", "export-all"])
+def test_password_prompt_rejects_echo_fallback(monkeypatch, capsys, command):
+    def unavailable(prompt):
+        warnings.warn("The terminal cannot disable echo", GetPassWarning, stacklevel=1)
+        pytest.fail("The password prompt must stop before reading with echo enabled")
+
+    monkeypatch.setattr(cli, "getpass", unavailable)
+    monkeypatch.setattr(sys, "argv", ["yazio-exporter", command, "user@example.com"])
+
+    assert main() == 1
+    assert "interactive terminal" in capsys.readouterr().err
 
 
 def test_invalid_format_choice():
